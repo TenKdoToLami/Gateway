@@ -21,11 +21,9 @@ class ServiceManager:
                 command,
                 cwd=cwd,
                 shell=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                bufsize=1,
-                universal_newlines=True
+                # Stream output directly to the main console for debugging
+                stdout=None,
+                stderr=None
             )
             self.processes.append((name, process))
             return process

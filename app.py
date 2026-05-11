@@ -10,6 +10,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 app = Flask(__name__)
+app.secret_key = os.environ.get('SECRET_KEY', os.urandom(24).hex())
+app.config['SESSION_COOKIE_NAME'] = os.environ.get('SESSION_COOKIE_NAME', 'gateway_session')
 
 # Load config from env or default
 CONFIG_PATH = os.environ.get('GATEWAY_CONFIG', 'config.json')
@@ -25,8 +27,6 @@ def save_config(config):
         json.dump(config, f, indent=4)
 
 config = load_config()
-app.secret_key = config.get('secret_key', os.urandom(24).hex())
-
 # Security Decorator
 def login_required(f):
     @wraps(f)
@@ -46,10 +46,19 @@ def index():
 def login():
     if request.method == 'POST':
         password = request.form.get('password')
-        config = load_config()
-        if check_password_hash(config['password_hash'], password):
+        
+        # Check against .env password first
+        env_pass = os.environ.get('GATEWAY_PASSWORD')
+        if env_pass and password == env_pass:
             session['logged_in'] = True
             return redirect(url_for('index'))
+            
+        # Fallback to config hash
+        config = load_config()
+        if config.get('password_hash') and check_password_hash(config['password_hash'], password):
+            session['logged_in'] = True
+            return redirect(url_for('index'))
+            
         return render_template('login.html', error="Invalid password")
     return render_template('login.html')
 
@@ -59,18 +68,25 @@ def logout():
     return redirect(url_for('login'))
 
 # Reverse Proxy Handler
-@app.route('/service/<service_id>/', defaults={'path': ''})
-@app.route('/service/<service_id>/<path:path>', methods=['GET', 'POST', 'PUT', 'DELETE'])
+@app.route('/<service_id>/', defaults={'path': ''}, strict_slashes=False)
+@app.route('/<service_id>/<path:path>', methods=['GET', 'POST', 'PUT', 'DELETE'], strict_slashes=False)
 @login_required
 def proxy(service_id, path):
+    # Reserved routes that should not be proxied
+    if service_id in ['static', 'login', 'logout', 'api']:
+        return abort(404)
+
     config = load_config()
     service = next((s for s in config['services'] if s['id'] == service_id), None)
     
     if not service:
-        abort(404)
+        print(f"DEBUG: Service '{service_id}' not found in config")
+        return abort(404)
     
     local_url = service['local_url'].rstrip('/')
     target_url = f"{local_url}/{path}"
+    
+    print(f"DEBUG: Proxying {service_id} -> {target_url}")
     
     # Forward headers and data
     headers = {key: value for (key, value) in request.headers if key != 'Host'}
@@ -96,9 +112,9 @@ def proxy(service_id, path):
         if 'Location' in response.headers:
             location = response.headers['Location']
             if location.startswith('/'):
-                response.headers['Location'] = f"/service/{service_id}{location}"
+                response.headers['Location'] = f"/{service_id}{location}"
             elif location.startswith(local_url):
-                response.headers['Location'] = location.replace(local_url, f"/service/{service_id}")
+                response.headers['Location'] = location.replace(local_url, f"/{service_id}")
 
         return response
     except Exception as e:

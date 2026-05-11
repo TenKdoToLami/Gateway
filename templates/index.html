@@ -17,7 +17,7 @@
 
             <div class="service-grid">
                 {% for service in services %}
-                <a href="/service/{{ service.id }}/" class="service-card">
+                <a href="/{{ service.id }}/" class="service-card">
                     <div class="service-icon" style="background: linear-gradient(135deg, {{ service.color }} 0%, rgba(0,0,0,0.3) 100%);">
                         <span class="material-icons">{{ service.icon }}</span>
                     </div>
