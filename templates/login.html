@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Login - Gateway</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <div class="glass-panel login-box">
+            <header>
+                <h1>Security Protocol</h1>
+                <p>Authentication required to access the gateway.</p>
+            </header>
+
+            <form method="POST">
+                <div class="form-group">
+                    <input type="password" name="password" placeholder="••••••••" required autofocus>
+                </div>
+                <button type="submit">Initialize Link</button>
+                {% if error %}
+                <p class="error-msg">{{ error }}</p>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+</body>
+</html>
